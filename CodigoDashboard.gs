@@ -2195,19 +2195,25 @@ function ajustarStockDashboard(token, producto, cantidad) {
   try {
     var hi = libro_().getSheetByName('Inventario');
     if (!hi || hi.getLastRow() < 2) return { ok: false, error: 'No hay inventario.' };
-    _asegurarColAjustes_(hi);
+    // Col I "Ajustes" (sin depender de otras funciones).
+    if (hi.getMaxColumns() < 9) hi.insertColumnsAfter(hi.getMaxColumns(), 9 - hi.getMaxColumns());
+    if (String(hi.getRange(1, 9).getValue()).trim() !== 'Ajustes') hi.getRange(1, 9).setValue('Ajustes');
+
     var filas = hi.getRange(2, 1, hi.getLastRow() - 1, 9).getValues();
+    var buscado = normalizar_(producto);
     for (var i = 0; i < filas.length; i++) {
       var f = filas[i];
-      if (normalizar_(f[0]) !== normalizar_(producto)) continue;
+      if (normalizar_(f[0]) !== buscado) continue;
       var fila = i + 2;
       var sinAjuste = (Number(f[1]) || 0) + (Number(f[2]) || 0) - (Number(f[3]) || 0) - (Number(f[4]) || 0);
       hi.getRange(fila, 9).setValue(cantidad - sinAjuste);
-      hi.getRange(fila, 6).setFormula(_formulaStock_(fila));
+      hi.getRange(fila, 6).setFormula('=B' + fila + '+C' + fila + '-D' + fila + '-E' + fila + '+N(I' + fila + ')');
       SpreadsheetApp.flush();
       return { ok: true, inventario: getInventarioDashboard(token) };
     }
     return { ok: false, error: 'No encontré ese producto.' };
+  } catch (e) {
+    return { ok: false, error: 'No se pudo ajustar: ' + e.message };
   } finally {
     lock.releaseLock();
   }
