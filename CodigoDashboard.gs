@@ -2126,14 +2126,20 @@ function _sesionDueno_(token) {
  * Ajustes y se vuelve a poner la fórmula, para que siga descontando ventas.
  */
 function getInventarioDashboard(token) {
-  _sesionDueno_(token);
+  try { _sesionDueno_(token); } catch (e) { return { productos: [], error: e.message }; }
   var hi = libro_().getSheetByName('Inventario');
-  if (!hi || hi.getLastRow() < 2) return { productos: [] };
-  _asegurarColAjustes_(hi);
+  if (!hi) return { productos: [], error: 'No existe la hoja Inventario. Corre "Configurar inventario" desde el menú.' };
+  if (hi.getLastRow() < 2) return { productos: [] };
+
+  // Mantenimiento de la hoja (col I "Ajustes", fórmula de stock). Si algo
+  // lo impide (hoja protegida, celdas combinadas…), igual se muestra el listado.
+  var avisos = [];
+  try { _asegurarColAjustes_(hi); } catch (e) { avisos.push(e.message); }
 
   var n = hi.getLastRow() - 1;
-  var filas = hi.getRange(2, 1, n, 9).getValues();
-  var formulasF = hi.getRange(2, 6, n, 1).getFormulas();
+  var nCols = Math.min(9, hi.getMaxColumns());
+  var filas = hi.getRange(2, 1, n, nCols).getValues();
+  var formulasF = nCols >= 6 ? hi.getRange(2, 6, n, 1).getFormulas() : null;
   var productos = [];
   filas.forEach(function (f, i) {
     var nombre = String(f[0] || '').trim();
@@ -2144,14 +2150,19 @@ function getInventarioDashboard(token) {
     var stock = ini + ent - ven - reg + aju;
 
     var fila = i + 2;
-    if (!formulasF[i][0]) {
+    if (formulasF && !formulasF[i][0] && nCols >= 9) {
       var manual = f[5];
-      if (manual !== '' && manual !== null && !isNaN(Number(manual)) && Number(manual) !== stock) {
-        aju += Number(manual) - stock;
-        stock = Number(manual);
-        hi.getRange(fila, 9).setValue(aju);
+      try {
+        if (manual !== '' && manual !== null && !isNaN(Number(manual)) && Number(manual) !== stock) {
+          hi.getRange(fila, 9).setValue(aju + Number(manual) - stock);
+          aju += Number(manual) - stock;
+          stock = Number(manual);
+        }
+        hi.getRange(fila, 6).setFormula(_formulaStock_(fila));
+      } catch (e) {
+        avisos.push(nombre + ': ' + e.message);
+        if (manual !== '' && manual !== null && !isNaN(Number(manual))) stock = Number(manual);
       }
-      hi.getRange(fila, 6).setFormula(_formulaStock_(fila));
     }
 
     productos.push({
@@ -2164,6 +2175,7 @@ function getInventarioDashboard(token) {
       bajo: stock <= 3
     });
   });
+  if (avisos.length) console.warn('getInventarioDashboard: ' + avisos.join(' | '));
   return { productos: productos };
 }
 

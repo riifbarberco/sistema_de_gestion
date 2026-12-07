@@ -5689,12 +5689,20 @@ function cargarInventario() {
   area.innerHTML = '<div class="spinner"></div>';
   google.script.run
     .withSuccessHandler(function(r) {
+      if (r && r.error) {
+        if (/sesi[óo]n|venci/i.test(r.error)) { salir(); return; }
+        area.innerHTML = '<div class="no-data">' + esc(r.error) + '</div>';
+        return;
+      }
       inventarioCargado = true;
       inventario = (r && r.productos) || [];
       renderInventario();
     })
-    .withFailureHandler(function() {
-      area.innerHTML = '<div class="no-data">No se pudo cargar el inventario.</div>';
+    .withFailureHandler(function(e) {
+      var msg = String((e && e.message) || e || '');
+      if (/sesi[óo]n|venci/i.test(msg)) { salir(); return; }
+      area.innerHTML = '<div class="no-data">No se pudo cargar el inventario.' +
+        (msg ? '<br><small>' + esc(msg) + '</small>' : '') + '</div>';
     })
     .getInventarioDashboard(tokenActual);
 }
