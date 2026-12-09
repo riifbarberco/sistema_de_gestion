@@ -96,7 +96,9 @@ function datosDashboard_(barbero, desde, hasta, verTodo) {
     // 21:Productos (texto)  27:Valor productos
 
     var fBarbero = String(f[2] || '').trim();
-    if (!verTodo && fBarbero !== barbero) return;
+    // El barbero ve sus servicios y también las ventas sueltas que hizo él
+    // (esas quedan con "Mostrador" en Barbero y su nombre en Notas).
+    if (!verTodo && fBarbero !== barbero && _vendedorVenta_(f[15]) !== barbero) return;
 
     var estado = String(f[11] || '').trim();
     if (estado === 'Cancelado') return; // ignorar canceladas
@@ -334,7 +336,8 @@ function getAnalisisDashboard(token, desde, hasta) {
   datos.forEach(function (f) {
     var iso = _isoCeldaRegistro_(f[0]);
     if (!iso || iso < prevDesde || iso > hasta) return;
-    if (soloBarbero && String(f[2] || '').trim() !== soloBarbero) return;
+    if (soloBarbero && String(f[2] || '').trim() !== soloBarbero &&
+        _vendedorVenta_(f[15]) !== soloBarbero) return;
     var esActual = iso >= desde;
     var tot = esActual ? out.actual : out.anterior;
 
@@ -1307,6 +1310,14 @@ function _tatuadores_() {
 /** Una fila del Registro es venta suelta si su nota empieza por "Venta ". */
 function _esVentaSuelta_(nota) {
   return String(nota || '').trim().indexOf('Venta ') === 0;
+}
+
+/** Quién hizo una venta suelta: "Venta <id> · <nombre>" → nombre ('' si no es venta). */
+function _vendedorVenta_(nota) {
+  var t = String(nota || '').trim();
+  if (t.indexOf('Venta ') !== 0) return '';
+  var i = t.indexOf(' · ');
+  return i < 0 ? '' : t.substring(i + 3).trim();
 }
 
 /**
